@@ -171,9 +171,20 @@ const portfolioContent = {
   ],
   certificates: [
     {
+      id: "microsoft-azure-fundamentals",
+      title: "Microsoft Certified: Azure Fundamentals",
+      detail: "Microsoft · Nov 27, 2026",
+      image: "assets/microsoft-azure-fundamentals.webp",
+      preview800: "assets/microsoft-azure-fundamentals-800.webp",
+      imageAlt: "Microsoft Certified: Azure Fundamentals certificate issued to Yohan Ahmad on November 27, 2026",
+      imageWidth: 2200,
+      imageHeight: 1700,
+    },
+    {
       title: "Salesforce AI and Data Cloud Master",
       detail: "Gold certificate · FutureSkills Prime · Nov 21, 2026",
       image: "assets/salesforce-ai-data-cloud-master.webp",
+      preview800: "assets/salesforce-ai-data-cloud-master-800.webp",
       imageAlt: "FutureSkills Prime Gold certificate for Salesforce AI and Data Cloud Master, issued to Yohan Ahmad on November 21, 2026",
       imageWidth: 2047,
       imageHeight: 1447,
@@ -182,6 +193,7 @@ const portfolioContent = {
       title: "How to Write and Publish a Scientific Paper",
       detail: "Project-Centered Course · École Polytechnique through Coursera · Nov 13, 2026",
       image: "assets/coursera-scientific-paper-certificate.webp",
+      preview800: "assets/coursera-scientific-paper-certificate-800.webp",
       imageAlt: "Coursera course certificate awarded to Yohan Ahmad on November 13, 2026",
       imageWidth: 2200,
       imageHeight: 1700,

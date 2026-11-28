@@ -9,8 +9,13 @@
   <meta property="og:title" content="Yohan Ahmad | Portfolio">
   <meta property="og:description" content="Interactive websites, practical web tools, and selected case studies by Yohan Ahmad.">
   <meta property="og:image" content="https://indigo-personal-portfolio.notyohan.chatgpt.site/assets/developer-card.png">
+  <link rel="canonical" href="https://indigo-personal-portfolio.notyohan.chatgpt.site/">
+  <meta property="og:url" content="https://indigo-personal-portfolio.notyohan.chatgpt.site/">
+  <meta property="og:type" content="website">
   <title>Yohan Ahmad | Portfolio</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@400;500;600;700&amp;display=swap">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="project-motion.css">
   <link rel="stylesheet" href="welcome.css">
@@ -23,7 +28,7 @@
   <dialog class="welcome-screen" aria-labelledby="welcome-title">
     <div class="welcome-images" aria-hidden="true"></div>
     <template class="welcome-slides">
-      <img alt="" src="assets/welcome-bhraman.webp">
+      <img alt="" fetchpriority="high" src="assets/welcome-bhraman.webp">
       <img alt="" src="assets/welcome-scientific-paper-certificate.webp">
       <img alt="" src="assets/welcome-after-hours-boxing-club.webp">
     </template>
@@ -144,7 +149,7 @@
         </div>
         <div class="about-aside">
           <div class="about-portrait">
-            <img src="assets/yohan-ahmad-portrait.webp" width="1600" height="1600" loading="lazy" decoding="async" alt="Portrait of Yohan Ahmad">
+            <img src="assets/yohan-ahmad-portrait.webp" srcset="assets/yohan-ahmad-portrait-720.webp 720w, assets/yohan-ahmad-portrait.webp 1600w" sizes="auto, 348px" width="1600" height="1600" loading="lazy" decoding="async" alt="Portrait of Yohan Ahmad">
           </div>
           <div class="qualification-panel">
             <div class="panel-heading">

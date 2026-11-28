@@ -10,6 +10,18 @@ const projects = profile.projects.filter((project) => project.caseStudy);
 const chars = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value).replace(/[&<>"']/g, (match) => chars[match]);
 
+// Keep every project readable when scripting is disabled, using the same
+// content as the interactive cards and the existing case-study routes.
+const homeFile = join(root, "index.html");
+const home = readFileSync(homeFile, "utf8");
+const fallback = profile.projects.map(project => {
+  const url = project.caseStudy ? `work/${project.caseStudy.slug}/index.html` : project.url;
+  const title = url ? `<a class="entry-link" href="${escape(url)}">${escape(project.title)}</a>` : escape(project.title);
+  return `<article><h3>${title}</h3><p>${escape(project.summary)}</p></article>`;
+}).join("\n");
+writeFileSync(homeFile, home.replace(/<noscript id="work-fallback">[\s\S]*?<\/noscript>/,
+  () => `<noscript id="work-fallback">${fallback}</noscript>`));
+
 function renderFigure(item, cover = false) {
   return `<figure class="${cover ? "case-cover" : "case-image"}">
     <img src="${prefix}${escape(item.image)}" alt="${escape(item.alt)}" width="${item.width ?? 1000}" height="${item.height ?? 676}" ${cover ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">
@@ -53,6 +65,7 @@ for (const [index, project] of projects.entries()) {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <style>@view-transition { navigation: auto; } @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }</style>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0D0D0F">
   <title>${title} case study | ${name}</title>
@@ -63,7 +76,11 @@ for (const [index, project] of projects.entries()) {
   <meta property="og:url" content="${caseURL}">
   <link rel="canonical" href="${caseURL}">
   <link rel="icon" href="${prefix}assets/mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@400;500;600;700&amp;display=swap">
   <link rel="stylesheet" href="${prefix}style.css">
+  <link rel="stylesheet" href="${prefix}project-motion.css">
+  <script src="${prefix}project-motion.js" defer></script>
 </head>
 <body id="top" class="case-page">
   <a class="skip-link" href="#main">Skip to content</a>

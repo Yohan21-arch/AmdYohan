@@ -79,6 +79,7 @@
   }
 
   function clearTilt() {
+    point = null;
     cancelAnimationFrame(frame);
     frame = 0;
     if (tilted) {
@@ -92,16 +93,16 @@
   function move(event) {
     if (event.pointerType !== "mouse") return clearTilt();
     const card = event.currentTarget;
-    if (tilted !== card) clearTilt();
+    if (tilted && tilted !== card) clearTilt();
     tilted = card;
-    point = [event.clientX, event.clientY];
+    point = event;
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       const bounds = card.getBoundingClientRect();
       const angle = value => Math.max(-3, Math.min(3, value * 6)) + "deg";
-      card.style.setProperty("--pitch", angle(.5 - (point[1] - bounds.top) / bounds.height));
-      card.style.setProperty("--yaw", angle((point[0] - bounds.left) / bounds.width - .5));
+      card.style.setProperty("--pitch", angle(.5 - (point.clientY - bounds.top) / bounds.height));
+      card.style.setProperty("--yaw", angle((point.clientX - bounds.left) / bounds.width - .5));
       card.setAttribute("data-tilting", "");
     });
   }
@@ -174,7 +175,7 @@
     const other = new URL(otherURL);
     const route = url => url.pathname.match(/\/work\/([^/]+)(?:\/(?:index\.html)?)?$/)?.[1];
     const current = route(location), next = route(other);
-    const editorial = [location.pathname, other.pathname].some(path => path.startsWith("/writing/"));
+    const editorial = [location.pathname, other.pathname].some(path => path.includes("/writing/"));
     if (other.origin !== location.origin || (!current && !next && !editorial)) return vt.skipTransition();
     transition = vt;
     const image = current && !next ? document.querySelector(".case-cover img") :

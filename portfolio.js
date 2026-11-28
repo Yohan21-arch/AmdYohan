@@ -211,7 +211,12 @@ for (const certificate of profile.certificates) {
     const preview = document.createElement("a");
     preview.className = "certificate-preview";
     preview.href = certificate.image;
+    preview.setAttribute("aria-label", "View full-size image: " + certificate.title);
     const image = document.createElement("img");
+    if (certificate.preview800) {
+      image.sizes = "auto, (max-width: 48rem) 92vw, 620px";
+      image.srcset = `${certificate.preview800} 800w, ${certificate.image} ${certificate.imageWidth}w`;
+    }
     image.src = certificate.image;
     image.alt = certificate.imageAlt || certificate.title;
     image.width = certificate.imageWidth;
