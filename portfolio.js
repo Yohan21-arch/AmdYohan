@@ -321,6 +321,11 @@ header.addEventListener("keydown", (event) => {
   }
 });
 
+header.addEventListener("focusout", (event) => {
+  if (!header.contains(event.relatedTarget)) setMenu(false);
+});
+window.matchMedia("(max-width: 47rem)").addEventListener("change", () => setMenu(false));
+
 const sectionLinks = [...navigation.querySelectorAll('a[href^="#"]')].map((link) => ({
   link,
   section: document.getElementById(link.hash.slice(1)),

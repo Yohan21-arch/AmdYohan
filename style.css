@@ -399,7 +399,25 @@ body:has(.project-dialog[open]) { overflow: hidden; }
   .header-inner { min-height: 4rem; }
   .menu-toggle { display: block; padding: .37rem .81rem; border: 1px solid var(--line-strong); border-radius: .45rem; background: var(--surface); color: var(--text); cursor: pointer; }
   .site-nav { display: none; position: absolute; top: 100%; inset-inline: 0; flex-direction: column; align-items: stretch; gap: 0; background: var(--surface); border-bottom: 1px solid var(--line); padding: .35rem 1.15rem .8rem; }
-  .site-nav.open { display: flex; }
+  .site-nav.open {
+    display: flex;
+    max-height: calc(100vh - 100%);
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  @media (scripting: none) {
+    .site-header:has(.site-nav) { position: static; }
+    .site-header .header-inner:has(.site-nav) { flex-wrap: wrap; }
+    .site-header .menu-toggle { display: none; }
+    .site-header .site-nav {
+      display: flex;
+      position: static;
+      flex: 1 0 100%;
+      flex-flow: row wrap;
+      column-gap: 1rem;
+    }
+  }
   .site-nav a, .site-nav a.nav-contact { padding: .58rem .25rem; border: 0; }
 }
 
