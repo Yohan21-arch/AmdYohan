@@ -1,10 +1,12 @@
 # Security and privacy design
 
+**Implemented B2-A boundary.** The four migrations and their grants are authoritative. Enabled MFA admins may read catalog rows, create and edit drafts, request private quarantine uploads and approve a reviewed artifact digest. The verifier may only record a matching receipt. Client roles have no delete, protected-state update, audit-log read, enquiry or public-media write access. Richer operations below are future design, subject to review. The local SQL harness simulates authenticated claims; signed sessions require a full-stack test.
+
 ### Identity and recovery
 
 Disable signups, anonymous sign-in and unneeded identity providers. Invite only the owner through a trusted operator. Auth sign-in identifies a user; a separate enabled row in private.admins authorizes actions. Never grant privileges from a URL, client flag or editable user metadata. Require verified MFA (JWT aal2) for administration, publication, media access and enquiry reads. Enroll MFA before provisioning privileges. Disable the membership row to revoke access independently of token expiry. Operator-only recovery verifies ownership out of band, revokes affected sessions/factors, and requires re-enrollment. Password resets use short-lived, single-use Auth links with exact HTTPS redirect allowlisting, generic responses and rate limits. Keep recovery details out of logs. [Supabase MFA](https://supabase.com/docs/guides/auth/auth-mfa)
 
-### Database and API policy matrix
+### Target policy matrix for later phases
 
 Keep base schemas outside the Data API exposure list. Revoke schema/table/function defaults from PUBLIC, anon and authenticated. Enable RLS on all application tables, including private ones. The admin client calls allowlisted RPCs or server endpoints. Propagate the user's verified JWT for ordinary edits; do not silently convert every call to a service-role request. Where definer functions are essential use a dedicated non-login owner with narrow grants, qualified object names, fixed search_path, explicit EXECUTE grants and audited parameters. Avoid recursive admins policies by using a narrow internal membership predicate. Test role grants and RLS together. [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
@@ -14,13 +16,13 @@ Keep base schemas outside the Data API exposure list. Revoke schema/table/functi
 | media_assets | No base-table access | Read metadata, request private upload, edit contextual metadata through validated operations | Validation service owns byte metadata and public promotion. |
 | admins | None | Read own membership through predicate; no membership writes | Trusted operator provisions, disables and removes members. |
 | site_settings | None | Read and edit allowlisted editorial fields | Release coordinator alone changes hosting-related release pointer. |
-| publish_history | None | Read status, request preview, approve exact digest via RPC | Coordinator alone updates host states and finalizes releases. |
+| publish_history | None | Read status, request preview, approve exact digest via RPC | Coordinator alone updates the Pages receipt and finalizes releases. |
 | audit_logs | None | Read redacted events; no direct writes, edits or deletes | DB triggers or narrow routines append actions; distinct maintenance role handles retention. |
 | enquiries | No SELECT/INSERT/UPDATE/DELETE | Read, close or delete via scoped operations | Intake role can insert validated fields only. Purge role deletes expired records. |
 
 Browser roles cannot set protected state columns even if a row policy matches. Enforce column grants or command-specific routines. Optional anonymous projection: expose a read-only function returning only whitelisted fields from the immutable active snapshot, reject caller-supplied release IDs, and return nothing before first publication. Never serve joins over mutable drafts, preview URLs, audit metadata or historical releases through this function. Build the effective dependency graph before projection. Disallow public children of unpublished parents, unpublished previews, dangling achievement anchors and unpublished case references. An asset referenced by multiple public items remains public until every release retaining it expires. Public bytes previously downloaded cannot be revoked.
 
-### Storage lifecycle
+### Planned storage lifecycle
 
 | Bucket | Read | Upload | Update / remove |
 |---|---|---|---|
@@ -37,4 +39,4 @@ Use an Edge Function for a single-purpose POST. Reject oversized bodies before p
 
 ### B2 acceptance checks
 
-Exercise anonymous, signed-in non-admin, disabled admin, admin without MFA, MFA admin, and narrow server roles. Prove denied direct table and Storage writes, private path access, protected-column changes, and lookups by guessed draft/parent/variant IDs. Test that editing a published parent leaves its previous release intact; publishing cannot expose a child or archived dependency accidentally. Verify recovery, disabled membership, pruning, partial-host recovery and rollback with synthetic fixtures in isolation. Audit events should identify actions and revisions without capturing private content.
+Exercise anonymous, signed-in non-admin, disabled admin, admin without MFA, MFA admin, and narrow server roles. Prove denied direct table and Storage writes, private path access, protected-column changes, and lookups by guessed draft/parent/variant IDs. Test that editing a published parent leaves its previous release intact; publishing cannot expose a child or archived dependency accidentally. Verify recovery, disabled membership, pruning, failed Pages verification recovery and rollback with synthetic fixtures in isolation. Audit events should identify actions and revisions without capturing private content.

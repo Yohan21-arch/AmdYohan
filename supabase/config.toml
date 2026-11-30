@@ -1,0 +1,24 @@
+project_id = "amdyohan-local"
+[api]
+enabled = true
+schemas = ["public"]
+port = 54321
+[db]
+port = 54322
+major_version = 17
+[auth]
+site_url = "http://127.0.0.1:3000"
+enable_signup = false
+enable_anonymous_sign_ins = false
+enable_refresh_token_rotation = true
+jwt_expiry = 3600
+[auth.email]
+enabled = true
+enable_confirmations = true
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+[storage]
+file_size_limit = "30MiB"
+[db.seed]
+enabled = false

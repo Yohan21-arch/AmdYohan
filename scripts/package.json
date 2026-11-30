@@ -1,0 +1,12 @@
+{
+  "name": "portfolio-local-foundation",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "acorn": "8.19.0",
+    "cheerio": "1.2.0",
+    "image-size": "2.2.0",
+    "pg": "8.23.1"
+  }
+}
