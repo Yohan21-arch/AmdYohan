@@ -1,0 +1,40 @@
+name: Backend integration tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [backend/b2-supabase-foundation]
+    paths:
+      - '.github/workflows/backend-tests.yml'
+      - 'supabase/**'
+      - 'scripts/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24.20.0'
+      - name: Install local test tools
+        run: |
+          npm ci --prefix scripts
+          npm install --prefix "$RUNNER_TEMP/local-cli" --no-audit --no-fund supabase@3.4.0
+          echo "$RUNNER_TEMP/local-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          docker version
+      - name: Start stack and run two clean rehearsals
+        run: node scripts/run-local-ci.mjs
+      - name: Stop disposable containers
+        if: always()
+        run: |
+          if command -v supabase >/dev/null; then supabase stop --no-backup >/dev/null; fi

@@ -46,7 +46,7 @@ function totp(secret) {
   );
 }
 await local(async (db) => {
-  let uid, path;
+  let uid, path, publicPath;
   try {
     const signup = await request("/auth/v1/signup", "POST", anon, anon, {
       email,
@@ -56,6 +56,7 @@ await local(async (db) => {
       uid = (await signup.json()).id;
       throw Error("Public signup unexpectedly enabled");
     }
+    assert.equal((await signup.json()).error_code, "signup_disabled", "Unexpected signup failure");
     const user = await json(
       await request("/auth/v1/admin/users", "POST", service, service, {
         email,
@@ -80,6 +81,14 @@ await local(async (db) => {
     assert(!(await request(upload, "POST", anon, token, png)).ok);
     await db.query("insert into private.admins(id) values ($1)", [uid]);
     assert(!(await request(upload, "POST", anon, token, png)).ok);
+    const identity=await json(await request("/auth/v1/user","GET",anon,token));
+    assert.equal(identity.id,uid);
+    const schema=await fetch(base+"/rest/v1/projects?select=id",{redirect:"error",headers:{
+      apikey:anon,Authorization:"Bearer "+token,"Accept-Profile":"private"
+    }});
+    assert.equal(schema.status,406);
+    assert.equal((await schema.json()).code,"PGRST106");
+    console.log("PASS: password login, signed identity, private schema excluded and AAL1 denied");
     const factor = await json(
       await request("/auth/v1/factors", "POST", anon, token, {
         factor_type: "totp",
@@ -98,7 +107,34 @@ await local(async (db) => {
     );
     const mfa = elevated.access_token;
     assert(mfa);
-    assert((await request(upload, "POST", anon, mfa, png)).ok);
+    assert(!(await request(upload,"POST",anon,anon,png)).ok);
+    await json(await request(upload, "POST", anon, mfa, png));
+    const prefixPath=path.slice(0,path.lastIndexOf("/"));
+    const list=(key,access)=>request("/storage/v1/object/list/portfolio-private","POST",key,access,{prefix:prefixPath,limit:10});
+    for(const access of [anon,token]){
+      const listing=await list(anon,access);
+      if(listing.ok)assert.deepEqual(await listing.json(),[]);
+      else assert([400,401,403].includes(listing.status));
+    }
+    assert((await json(await list(anon,mfa))).some(item=>item.name===path.split("/").at(-1)));
+    for (const method of ["copy","move"]){
+      const operation=await request("/storage/v1/object/"+method,"POST",anon,mfa,{
+        bucketId:"portfolio-private",sourceKey:path,destinationBucket:"portfolio-public",destinationKey:path
+      });
+      assert(!operation.ok && [400,401,403,404].includes(operation.status),method);
+    }
+    const overwrite=await request(upload,"PUT",anon,mfa,Buffer.from([9]));
+    assert(!overwrite.ok);
+    const deletion=await request("/storage/v1/object/portfolio-private","DELETE",anon,mfa,{prefixes:[path]});
+    if(deletion.ok)assert.deepEqual(await deletion.json(),[]);
+    const retained=await request(upload,"GET",anon,mfa);
+    assert.deepEqual(Buffer.from(await retained.arrayBuffer()),png);
+    publicPath="approved/"+randomUUID()+".png";
+    await json(await request("/storage/v1/object/portfolio-public/"+publicPath,"POST",service,service,png));
+    const published=await fetch(base+"/storage/v1/object/public/portfolio-public/"+publicPath,{redirect:"error"});
+    assert(published.ok);
+    assert.deepEqual(Buffer.from(await published.arrayBuffer()),png);
+    console.log("PASS: MFA quarantine, restricted object operations and approved public delivery");
     assert(!(await request(upload, "POST", anon, mfa, png)).ok);
     assert((await request(upload, "GET", anon, mfa)).ok);
     assert(!(await request(upload, "GET", anon, anon)).ok);
@@ -121,6 +157,7 @@ await local(async (db) => {
       "PASS: local password login, TOTP elevation, quarantine and membership revocation",
     );
   } finally {
+    if(publicPath)await request("/storage/v1/object/portfolio-public","DELETE",service,service,{prefixes:[publicPath]});
     if (path)
       await request(
         "/storage/v1/object/portfolio-private",
