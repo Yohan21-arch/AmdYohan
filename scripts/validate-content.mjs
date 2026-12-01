@@ -22,7 +22,7 @@ function digest(dir) {
     JSON.stringify(files.map((f) => [f, hash(readFileSync(join(dir, f)))])),
   );
 }
-async function verify(db) {
+async function verify(db, embedded = false) {
   await importContent(db);
   async function ids() {
     return Promise.all(
@@ -49,7 +49,7 @@ async function verify(db) {
   assert.equal(digest((await exportContent(db)).out), fingerprint);
   assert(!serialize({ title: "</script><em>&" }).includes("<"));
   assert.throws(() => safeURL("javascript:alert(0)"));
-  await securityTests(db);
+  await securityTests(db, { embedded });
   await db.query(
     "update private.projects set title=title||' <em>local & rehearsal</em>' where slug='bhraman'",
   );
@@ -117,7 +117,7 @@ if (process.argv.includes("--embedded")) {
       await db.exec(read("supabase/tests/embedded-platform.sql"));
       for (const f of migrationFiles())
         await db.exec(read("supabase/migrations/" + f));
-      await verify(db);
+      await verify(db, true);
     } finally {
       await db.close();
     }

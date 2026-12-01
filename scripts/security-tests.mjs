@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-export async function securityTests(db) {
+export async function securityTests(db, { embedded }) {
   // Synthetic identities exist only within this rolled-back transaction.
   const ordinary = randomUUID(),
     disabled = randomUUID(),
@@ -24,13 +24,14 @@ export async function securityTests(db) {
     await db.query(
       "insert into private.qualifications(key,title,detail,position) values ('fixture','Fixture','Only local',999)",
     );
-    async function expectError(sql, params = [], codes = ["42501"]) {
+    async function expectError(sql, params = [], codes = ["42501"], message) {
       await db.query("savepoint denied");
       try {
         await db.query(sql, params);
         assert.fail("Unexpected success: " + sql);
       } catch (e) {
         assert(codes.includes(e.code), String(e.message));
+        if (message) assert.equal(e.message, message);
       } finally {
         await db.query("rollback to savepoint denied");
         await db.query("release savepoint denied");
@@ -104,15 +105,13 @@ export async function securityTests(db) {
         ).rows.length,
         allowed ? 1 : 0,
       );
-      assert.equal(
-        (
-          await db.query(
-            "delete from storage.objects where name=$1 returning id",
-            [path],
-          )
-        ).rows.length,
-        0,
-      );
+      const deleteProbe = "delete from storage.objects where name=$1 returning id";
+      if (embedded) {
+        assert.equal((await db.query(deleteProbe, [path])).rows.length, 0);
+      } else {
+        await expectError(deleteProbe, [path], ["42501"],
+          "Direct deletion from storage tables is not allowed. Use the Storage API instead.");
+      }
       const upload =
         "insert into storage.objects(bucket_id,name) values ($1,$2)";
       await expectError(upload, ["portfolio-public", path]);
@@ -131,6 +130,7 @@ export async function securityTests(db) {
         );
       } else await expectError(upload, ["portfolio-private", newPath]);
       await db.query("reset role");
+      assert.equal((await db.query("select id from storage.objects where bucket_id='portfolio-private' and name=$1",[path])).rows.length,1);
     }
     await expectError(
       "update private.case_studies set project_id=$1 where id=(select id from private.case_studies limit 1)",

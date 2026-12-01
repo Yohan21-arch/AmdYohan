@@ -124,11 +124,15 @@ await local(async (db) => {
       assert(!operation.ok && [400,401,403,404].includes(operation.status),method);
     }
     const overwrite=await request(upload,"PUT",anon,mfa,Buffer.from([9]));
-    assert(!overwrite.ok);
+    assert([400,401,403,404].includes(overwrite.status),"Overwrite unexpectedly returned "+overwrite.status);
     const deletion=await request("/storage/v1/object/portfolio-private","DELETE",anon,mfa,{prefixes:[path]});
     if(deletion.ok)assert.deepEqual(await deletion.json(),[]);
+    else assert([400,401,403,404].includes(deletion.status),"Delete unexpectedly returned "+deletion.status);
     const retained=await request(upload,"GET",anon,mfa);
+    assert(retained.ok);
     assert.deepEqual(Buffer.from(await retained.arrayBuffer()),png);
+    const destination=await db.query("select id from storage.objects where bucket_id='portfolio-public' and name=$1",[path]);
+    assert.equal(destination.rows.length,0,"Copy or move created an unauthorized destination");
     publicPath="approved/"+randomUUID()+".png";
     await json(await request("/storage/v1/object/portfolio-public/"+publicPath,"POST",service,service,png));
     const published=await fetch(base+"/storage/v1/object/public/portfolio-public/"+publicPath,{redirect:"error"});
