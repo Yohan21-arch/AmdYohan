@@ -71,6 +71,9 @@ async function verify(db, embedded = false) {
   // this rehearsal leaves neither approvals nor fixture edits in local data.
   await db.query("begin");
   try {
+    // The runner login needs explicit SET membership on PostgreSQL 17.
+    // Scope it to this rolled-back fixture transaction, without inheritance.
+    await db.query("grant portfolio_verifier to current_user with inherit false, set true");
     const verify = async (id, d) => {
       await db.query("set local role portfolio_verifier");
       await db.query("select private.verify_release($1,$2,$3)", [

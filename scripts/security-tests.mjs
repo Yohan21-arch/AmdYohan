@@ -8,6 +8,9 @@ export async function securityTests(db, { embedded }) {
     admin = randomUUID();
   await db.query("begin");
   try {
+    // The runner login needs explicit SET membership on PostgreSQL 17.
+    // Scope it to this rolled-back fixture transaction, without inheritance.
+    await db.query("grant portfolio_verifier to current_user with inherit false, set true");
     for (const uid of [ordinary, disabled, admin])
       await db.query("insert into auth.users(id) values ($1)", [uid]);
     await db.query(
