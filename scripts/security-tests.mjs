@@ -74,8 +74,8 @@ export async function securityTests(db, { embedded }) {
           allowed ? 1 : 0,
         );
       }
-      if (!allowed)
-        await expectError("select private.approve_release($1,null,$2,$3)", [
+        if (!allowed)
+          await expectError("select public.approve_portfolio_release($1,null,$2,$3)", [
           randomUUID(),
           "1".repeat(64),
           "a".repeat(40),

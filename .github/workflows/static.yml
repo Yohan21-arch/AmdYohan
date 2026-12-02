@@ -1,61 +1,114 @@
-# Simple workflow for deploying static content to GitHub Pages
-name: Deploy static content to Pages
-
+name: Publish approved portfolio snapshot
 on:
-  # Runs on pushes targeting the default branch
-  push:
-    branches: ["main"]
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: Full commit of the retained public snapshot (site/ directory)
+        required: true
+        type: string
+      release_id:
+        description: MFA-approved release UUID
+        required: true
+        type: string
+      source:
+        description: Reviewed template and export source commit
+        required: true
+        type: string
+      digest:
+        description: Approved snapshot SHA-256
+        required: true
+        type: string
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
-
 env:
-  PAGES_ARTIFACT: github-pages
+  RELEASE_ID: ${{ inputs.release_id }}
+  SOURCE_SHA: ${{ inputs.source }}
+  SNAPSHOT_SHA256: ${{ inputs.digest }}
 
 jobs:
-  upload:
+  validate:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        id: upload
-        uses: actions/upload-pages-artifact@v5
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          name: ${{ env.PAGES_ARTIFACT }}
-          path: '.'
-      - name: Verify artifact upload
+          persist-credentials: false
+      - name: Require immutable commit inputs
         env:
-          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          CANDIDATE: ${{ inputs.candidate }}
         run: |
-          if [ -z "$ARTIFACT_ID" ]; then
-            echo "::error::Pages artifact upload returned no artifact ID"
-            exit 1
-          fi
+          [[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ && "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$SNAPSHOT_SHA256" =~ ^[0-9a-f]{64}$ ]]
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.candidate }}
+          path: retained
+          persist-credentials: false
+      - name: Read the approved reference assets
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.source }}
+          path: reviewed
+          persist-credentials: false
+      - run: test "$(node scripts/snapshot.mjs check retained/site reviewed)" = "$SNAPSHOT_SHA256"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: retained/site
 
   deploy:
-    needs: upload
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    needs: validate
+    if: vars.PORTFOLIO_PUBLISH_ENABLED == 'true'
+    environment: github-pages
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          artifact_name: ${{ env.PAGES_ARTIFACT }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - run: npm ci --prefix scripts --ignore-scripts
+      - name: Verify current database approval after environment review
+        env:
+          RELEASE_DB_PASSWORD: ${{ secrets.RELEASE_READER_PASSWORD }}
+          DATABASE_CA: ${{ vars.DATABASE_CA }}
+          SESSION_POOLER: ${{ vars.SESSION_POOLER }}
+        run: node scripts/release-gate.mjs authorize
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+
+  receipt:
+    needs: deploy
+    runs-on: ubuntu-latest
+    environment: portfolio-verification
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.candidate }}
+          path: retained
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - run: npm ci --prefix scripts --ignore-scripts
+      - name: Read the approved reference assets
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.source }}
+          path: reviewed
+          persist-credentials: false
+      - name: Verify delivery and record the receipt
+        env:
+          RELEASE_DB_PASSWORD: ${{ secrets.RELEASE_VERIFIER_PASSWORD }}
+          DATABASE_CA: ${{ vars.DATABASE_CA }}
+          SESSION_POOLER: ${{ vars.SESSION_POOLER }}
+        run: node scripts/release-gate.mjs record retained/site reviewed

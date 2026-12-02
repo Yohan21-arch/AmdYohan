@@ -29,7 +29,11 @@ export const serialize = (data) =>
     /[<>&\u2028\u2029]/g,
     (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
   );
-export async function exportContent(db) {
+export async function exportContent(db, { draftIds = {} } = {}) {
+  for (const [table, ids] of Object.entries(draftIds)) {
+    if (!tables.includes(table) || table === 'site_settings' || !Array.isArray(ids) ||
+      ids.some(id => !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))) throw Error('Invalid draft selection');
+  }
   const r = await transaction(db, async () => {
     const data = {};
     for (const t of tables)
@@ -37,10 +41,12 @@ export async function exportContent(db) {
         await db.query(
           "select * from private." +
             t +
-            (t === "site_settings" ? "" : " where state='published'") +
-            " order by id",
+            (t === "site_settings" ? "" : " where state='published' or (state='draft' and id=any($1::uuid[]))") +
+            " order by id", t === "site_settings" ? [] : [draftIds[t] ?? []],
         )
       ).rows.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    for (const [table, ids] of Object.entries(draftIds))
+      for (const id of ids) if (!data[table].some(r=>r.id===id && r.state==='draft')) throw Error('Missing selected draft');
     return data;
   });
   function requireRow(table, id) {
@@ -63,6 +69,7 @@ export async function exportContent(db) {
     settings = r.site_settings[0];
   if (!profile || !settings) throw Error("Incomplete singleton");
   for (const asset of r.media_assets) {
+    if (!/^assets\/[a-z0-9-]+\.(webp|svg|png|mp4)$/.test(asset.delivery_path)) throw Error("Unreviewed delivery path");
     if (asset.bucket === "portfolio-private")
       throw Error("Private media in release");
     if (asset.source_id) media(asset.source_id);

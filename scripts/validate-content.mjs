@@ -8,6 +8,9 @@ import { parseContent } from "./source.mjs";
 import { importContent } from "./import-content.mjs";
 import { exportContent, safeURL, serialize } from "./export-content.mjs";
 import { securityTests } from "./security-tests.mjs";
+import { snapshot as inspectSnapshot } from "./snapshot.mjs";
+import { mkdirSync, mkdtempSync, writeFileSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 function digest(dir) {
   const files = readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -45,6 +48,27 @@ async function verify(db, embedded = false) {
   for (const p of expected.projects) p.featured ??= !!p.caseStudy;
   assert.deepEqual(snapshot.data, expected);
   assert.equal(snapshot.pages.length, 5);
+  const releaseRoot=mkdtempSync(join(tmpdir(),"portfolio-release-test-"));
+  const staged=join(releaseRoot,"site");
+  mkdirSync(staged);
+  const approved=inspectSnapshot(snapshot.out,staged);
+  assert.equal(inspectSnapshot(staged).digest,approved.digest);
+  writeFileSync(join(staged,".env"),"synthetic", {flag:"wx"});
+  assert.throws(()=>inspectSnapshot(staged),/Unexpected snapshot entry/);
+  unlinkSync(join(staged,".env"));
+  assert.equal(inspectSnapshot(staged).digest,approved.digest);
+  const html=readFileSync(join(staged,"index.html"),"utf8");
+  writeFileSync(join(staged,"index.html"),html+"<!-- modified -->");
+  assert.notEqual(inspectSnapshot(staged).digest,approved.digest);
+  writeFileSync(join(staged,"index.html"),html);
+  assert.equal(inspectSnapshot(staged).digest,approved.digest);
+  await assert.rejects(exportContent(db,{draftIds:{services:["00000000-0000-0000-0000-000000000000"]}}),/Missing selected draft/);
+  const {rows:[service]}=await db.query("select id from private.services order by position limit 1");
+  await db.query("update private.services set state='draft' where id=$1",[service.id]);
+  try{
+    assert.equal((await exportContent(db,{draftIds:{services:[service.id]}})).data.projects.length,expected.projects.length);
+    assert.equal(digest((await exportContent(db,{draftIds:{services:[service.id]}})).out),digest(snapshot.out));
+  } finally {await db.query("update private.services set state='published' where id=$1",[service.id])}
   const fingerprint = digest(snapshot.out);
   assert.equal(digest((await exportContent(db)).out), fingerprint);
   assert(!serialize({ title: "</script><em>&" }).includes("<"));
@@ -93,12 +117,20 @@ async function verify(db, embedded = false) {
         JSON.stringify({ sub: uid, aal: "aal2", role: "authenticated" }),
       ]);
       const result = await db.query(
-        "select private.approve_release($1,$2,$3,$4) as id",
+        "select public.approve_portfolio_release($1,$2,$3,$4) as id",
         [randomUUID(), previous, d, "70c8a689c4c33885096ccaada58924a21d6e60a6"],
       );
       await db.query("reset role");
+      const gate = async digest => (await db.query("select private.release_ready($1,$2,$3) as ok",
+        [result.rows[0].id,digest,"70c8a689c4c33885096ccaada58924a21d6e60a6"])).rows[0].ok;
+      await db.query("grant portfolio_release_reader to current_user with inherit false, set true");
+      await db.query("set local role portfolio_release_reader");
+      assert.equal(await gate(d),true);
+      assert.equal(await gate("0".repeat(64)),false);
+      await db.query("reset role");
       previous = result.rows[0].id;
       await verify(previous, d);
+      assert.equal(await gate(d),false);
       await db.query("savepoint immutable_release");
       await assert.rejects(db.query("update private.publish_history set pages_ref='changed' where id=$1",[previous]),
         error=>error.message.includes("Immutable approval"));

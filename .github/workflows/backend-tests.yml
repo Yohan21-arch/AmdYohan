@@ -2,7 +2,7 @@ name: Backend integration tests
 on:
   workflow_dispatch:
   push:
-    branches: [backend/b2-supabase-foundation]
+    branches: [backend/b2-supabase-foundation, backend/b3-static-publishing]
     paths:
       - '.github/workflows/backend-tests.yml'
       - 'supabase/**'
