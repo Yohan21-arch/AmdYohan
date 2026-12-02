@@ -37,7 +37,7 @@ git(repo,'add','--','.gitattributes','site');
 git(repo,'-c','user.name=Portfolio snapshot','-c','user.email=snapshot@localhost','-c','commit.gpgsign=false',
   'commit','--quiet','-m','Retain snapshot '+manifest.digest);
 const candidate=git(repo,'rev-parse','HEAD');
-git(repo,'bundle','create',join(folder,'snapshot.bundle'),'refs/heads/snapshot');
+git(repo,'bundle','create',join(folder,'snapshot.bundle'),'HEAD','refs/heads/snapshot');
 const receipt={digest:manifest.digest,candidate,source:git(root,'rev-parse','HEAD'),files:manifest.files.length,site};
 writeFileSync(join(folder,'manifest.json'),JSON.stringify({...receipt,files:manifest.files},null,2));
 console.log(JSON.stringify(receipt,null,2));
