@@ -99,6 +99,10 @@ async function verify(db, embedded = false) {
       await db.query("reset role");
       previous = result.rows[0].id;
       await verify(previous, d);
+      await db.query("savepoint immutable_release");
+      await assert.rejects(db.query("update private.publish_history set pages_ref='changed' where id=$1",[previous]),
+        error=>error.message.includes("Immutable approval"));
+      await db.query("rollback to savepoint immutable_release");
       assert.equal(
         (await db.query("select active_release_id from private.site_settings"))
           .rows[0].active_release_id,

@@ -242,8 +242,7 @@ export function catalog() {
   );
   return rows;
 }
-export async function importContent(db) {
-  const rows = catalog();
+export async function importContent(db, rows = catalog()) {
   await transaction(db, async () => {
     for (const table of tables)
       for (const row of rows[table]) {
