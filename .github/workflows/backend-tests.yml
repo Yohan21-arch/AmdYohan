@@ -2,11 +2,12 @@ name: Backend integration tests
 on:
   workflow_dispatch:
   push:
-    branches: [backend/b2-supabase-foundation, backend/b3-static-publishing]
+    branches: [backend/b2-supabase-foundation, backend/b3-static-publishing, backend/b4-private-admin]
     paths:
       - '.github/workflows/backend-tests.yml'
       - 'supabase/**'
       - 'scripts/**'
+      - 'admin/**'
 
 permissions:
   contents: read
@@ -29,6 +30,9 @@ jobs:
       - name: Install local test tools
         run: |
           npm ci --prefix scripts
+          npm ci --prefix admin
+          npm run check --prefix admin
+          command -v pdftoppm || sudo apt-get install -y poppler-utils
           npm install --prefix "$RUNNER_TEMP/local-cli" --no-audit --no-fund supabase@3.4.0
           echo "$RUNNER_TEMP/local-cli/node_modules/.bin" >> "$GITHUB_PATH"
           docker version

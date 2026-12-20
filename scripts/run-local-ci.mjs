@@ -46,4 +46,5 @@ for (let build=1;build<=2;build++){
   if(first)assert.equal(digest,first,"Clean rebuild artifacts differ");
   first=digest;
   execFileSync(process.execPath,["scripts/test-local-services.mjs"],{env,stdio:"inherit"});
+  execFileSync(process.execPath,["admin/integration.mjs"],{env,stdio:"inherit"});
 }

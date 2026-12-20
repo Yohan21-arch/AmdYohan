@@ -49,6 +49,9 @@ export async function exportContent(db, { draftIds = {} } = {}) {
       for (const id of ids) if (!data[table].some(r=>r.id===id && r.state==='draft')) throw Error('Missing selected draft');
     return data;
   });
+  return renderExport(r);
+}
+export function renderExport(r, workDir = join(root, ".local")) {
   function requireRow(table, id) {
     const value = r[table].find((v) => v.id === id);
     if (!value) throw Error("Missing published " + table + " dependency");
@@ -241,8 +244,8 @@ export async function exportContent(db, { draftIds = {} } = {}) {
   };
   // Use a new directory on every build. Keep the trusted templates and all
   // generated output outside the Pages artifact until a future reviewed release.
-  mkdirSync(join(root, ".local"), { recursive: true });
-  const out = mkdtempSync(join(root, ".local", "export-"));
+  mkdirSync(workDir, { recursive: true });
+  const out = mkdtempSync(join(workDir, "export-"));
   for (const f of [
     "index.html",
     "style.css",
