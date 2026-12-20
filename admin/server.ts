@@ -176,7 +176,8 @@ app.post('/api/media/:id/:op',async(req,res)=>{
         const bytes=Buffer.from(await src.arrayBuffer());if(createHash('sha256').update(bytes).digest('hex')!==a.sha256)fail(409,'Media digest mismatch');
         const path='approved/'+a.sha256+'.webp';
         const put=await storage(worker.access_token,'portfolio-public',path,'POST',bytes);
-        if(!put.ok){const same=await fetch(api+'/storage/v1/object/public/portfolio-public/'+path);if(!same.ok||!Buffer.from(await same.arrayBuffer()).equals(bytes))fail(409,'Promotion failed')}
+        const same=await fetch(api+'/storage/v1/object/public/portfolio-public/'+path,{redirect:'error',signal:AbortSignal.timeout(20000)});
+        if(!same.ok||!Buffer.from(await same.arrayBuffer()).equals(bytes))fail(409,'Could not verify promoted image (upload '+put.status+', delivery '+same.status+').');
       }else{
         await remote('/storage/v1/object/portfolio-private','DELETE',worker.access_token,{prefixes:[a.object_path]});
       }
@@ -236,7 +237,7 @@ app.get(/^\/preview\/([a-f0-9-]{36})\/(.*)$/,async(req,res)=>{
   const w=await identity(req,res);await transaction(w,async()=>true);
   const file=String(req.params[1]||'index.html');if(!/^(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:js|css|html|webp|png|svg|xml|mp4)$/.test(file))fail(404,'Unknown file');
   res.set('Content-Security-Policy',"sandbox allow-scripts; default-src 'none'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self'; frame-ancestors 'self'; form-action 'none'");
-  res.sendFile(join(store,uuid(req.params[0]),'site',file));
+  res.sendFile(file,{root:join(store,uuid(req.params[0]),'site')});
 });
 app.post('/api/approval',async(req,res)=>{
   const w=await identity(req,res),id=uuid(req.body.preview),folder=join(store,id);

@@ -126,6 +126,9 @@ await local(async db=>{
     const image=async color=>sharp({create:{width:40,height:40,channels:3,background:color}}).png().toBuffer();
     await call('/api/upload',400,{binary:Buffer.from('invalid').toString('base64')});
     const media=await upload(await image('red'));
+    const pdf=await page.pdf({width:'3in',height:'3in',pageRanges:'1'});
+    const certificate=await upload(Buffer.from(pdf));
+    assert((await call('/api/media/'+certificate.id+'/image'))>0);
     const path='/api/media/'+media.id;
     await call(path+'/alt',204,{alt:'Red square'});
     assert((await call(path+'/image'))>0);
@@ -153,6 +156,7 @@ await local(async db=>{
     await call(path+'/promote',204,{});
     assert.equal((await asset()).bucket,'portfolio-public');
     assert((await call(path+'/image'))>0);
+    assert.equal((await db.query("select count(*)::int n from storage.objects where bucket_id='portfolio-public' and name=$1",[(await asset()).object_path])).rows[0].n,1);
     const unused=await upload(await image('blue'));
     await call('/api/media/'+unused.id+'/remove',204,{});
     assert.equal((await records('media_assets')).find(a=>a.id===unused.id).state,'archived');

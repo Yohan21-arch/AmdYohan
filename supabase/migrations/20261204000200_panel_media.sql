@@ -14,6 +14,8 @@ $$;
 revoke all on function private.media_permitted(text,text,text) from public,anon;
 grant execute on function private.media_permitted(text,text,text) to authenticated;
 create policy validated_promotion on storage.objects for insert to authenticated with check(private.media_permitted(bucket_id,name,'promote'));
+-- The Storage insert returns the new row. Only the pending destination is visible.
+create policy worker_promotion_read on storage.objects for select to authenticated using(private.media_permitted(bucket_id,name,'promote'));
 create policy worker_remove_read on storage.objects for select to authenticated using(private.media_permitted(bucket_id,name,'remove'));
 create policy worker_remove on storage.objects for delete to authenticated using(private.media_permitted(bucket_id,name,'remove'));
 create function private.panel_media_add(d text,w int,h int,n int,alt text) returns uuid language plpgsql security definer set search_path='' as $$

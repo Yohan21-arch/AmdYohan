@@ -8,7 +8,7 @@ export function tls(dir) {
   const key = join(dir,'localhost.key');
   const cert = join(dir,'localhost.pem');
   const openssl = process.platform==='win32'
-    ? join(process.env.LOCALAPPDATA,'Programs','Git','usr','bin','openssl.exe') : 'openssl';
+    ? join(process.env.USERPROFILE,'AppData','Local','Programs','Git','usr','bin','openssl.exe') : 'openssl';
   execFileSync(openssl,['req','-x509','-newkey','rsa:2048','-nodes','-days','7',
     '-keyout',key,'-out',cert,'-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1'],
     {windowsHide:true,stdio:'pipe'});
